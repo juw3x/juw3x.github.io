@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>vpsguard Security Report — prod-vps-eu-01.example.com</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --critical: #f85149;
+    --high: #f0883e;
+    --medium: #d29922;
+    --low: #58a6ff;
+    --pass: #3fb950;
+    --accent: #58a6ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding: 32px 20px;
+  }
+  .container { max-width: 1020px; margin: 0 auto; }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+  .brand h1 { font-size: 24px; letter-spacing: 0.5px; }
+  .brand h1 span { color: var(--accent); }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .score-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 20px;
+  }
+  .score-num { font-size: 36px; font-weight: 800; line-height: 1; }
+  .score-grade {
+    font-size: 20px;
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 8px;
+    background: rgba(88, 166, 255, 0.15);
+  }
+  .grade-A, .grade-B { color: var(--pass); }
+  .grade-C { color: var(--medium); }
+  .grade-D, .grade-F { color: var(--critical); }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .stat .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+  .stat .val { font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .c-crit { color: var(--critical); }
+  .c-high { color: var(--high); }
+  .c-med  { color: var(--medium); }
+  .c-pass { color: var(--pass); }
+  .filters {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  .filters button {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 14px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .filters button.active, .filters button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .finding {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-bottom: 12px;
+  }
+  .finding.status-FAIL { border-left-color: var(--critical); }
+  .finding.status-WARN { border-left-color: var(--medium); }
+  .finding.status-PASS { border-left-color: var(--pass); }
+  .finding-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+    text-transform: uppercase;
+  }
+  .badge-FAIL { background: rgba(248, 81, 73, 0.2); color: var(--critical); }
+  .badge-WARN { background: rgba(210, 153, 34, 0.2); color: var(--medium); }
+  .badge-PASS { background: rgba(63, 185, 80, 0.2); color: var(--pass); }
+  .badge-SKIP { background: rgba(139, 148, 158, 0.2); color: var(--muted); }
+  .badge-sev { background: rgba(255,255,255,0.06); color: var(--muted); }
+  .finding-title { font-weight: 600; font-size: 15px; }
+  .finding-desc { color: var(--muted); font-size: 14px; margin-bottom: 8px; }
+  .code-block {
+    background: #090d13;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    color: #c9d1d9;
+    overflow-x: auto;
+    margin-top: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .copy-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 5px;
+    padding: 3px 8px;
+    font-size: 11px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .copy-btn:hover { color: var(--text); border-color: var(--accent); }
+  footer {
+    margin-top: 32px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="brand">
+      <h1><span>vpsguard</span> Security Audit Report</h1>
+      <div class="meta">
+        Host: <strong>prod-vps-eu-01.example.com</strong> &bull;
+        OS: Ubuntu 24.04.1 LTS (amd64) &bull;
+        Kernel: 6.8.0-45-generic &bull;
+        2026-12-08 08:15 UTC
+        &bull; <strong>DEMO DATA</strong>
+      </div>
+    </div>
+    <div class="score-card">
+      <div>
+        <div class="meta">Security Score</div>
+        <div class="score-num grade-F">19<span style="font-size:16px;color:var(--muted)">/100</span></div>
+      </div>
+      <div class="score-grade grade-F">Grade F</div>
+    </div>
+  </header>
+
+  <section class="stats">
+    <div class="stat"><div class="label">Critical Issues</div><div class="val c-crit">3</div></div>
+    <div class="stat"><div class="label">High Issues</div><div class="val c-high">1</div></div>
+    <div class="stat"><div class="label">Medium Issues</div><div class="val c-med">2</div></div>
+    <div class="stat"><div class="label">Passed Checks</div><div class="val c-pass">4</div></div>
+  </section>
+
+  <div class="filters">
+    <button class="active" onclick="filterFindings('ALL', this)">All (11)</button>
+    <button onclick="filterFindings('ISSUES', this)">Issues Only</button>
+    <button onclick="filterFindings('FAIL', this)">Failed (4)</button>
+    <button onclick="filterFindings('WARN', this)">Warnings (3)</button>
+    <button onclick="filterFindings('PASS', this)">Passed (4)</button>
+  </div>
+
+  <main id="findings">
+    
+    <article class="finding status-FAIL" data-status="FAIL">
+      <div class="finding-head">
+        <span class="badge badge-FAIL">FAIL</span>
+        <span class="badge badge-sev">CRITICAL</span>
+        <span class="badge badge-sev">SSH-001 &middot; SSH</span>
+        <span class="finding-title">Root SSH login enabled</span>
+      </div>
+      <div class="finding-desc">PermitRootLogin is set to &#39;yes&#39;, allowing direct root authentication over SSH.</div>
+      
+      <div class="code-block"><span><strong>Evidence:</strong> /etc/ssh/sshd_config: PermitRootLogin yes</span></div>
+      
+      
+      <div class="code-block">
+        <span><strong>Fix:</strong> <code>sudo sed -i &#39;s/^#*PermitRootLogin.*/PermitRootLogin no/&#39; /etc/ssh/sshd_config &amp;&amp; sudo systemctl reload sshd</code></span>
+        <button class="copy-btn" data-fix="sudo sed -i &#39;s/^#*PermitRootLogin.*/PermitRootLogin no/&#39; /etc/ssh/sshd_config &amp;&amp; sudo systemctl reload sshd" onclick="copyText(this)">Copy</button>
+      </div>
+      
+    </article>
+    
+    <article class="finding status-FAIL" data-status="FAIL">
+      <div class="finding-head">
+        <span class="badge badge-FAIL">FAIL</span>
+        <span class="badge badge-sev">CRITICAL</span>
+        <span class="badge badge-sev">NET-001 &middot; Network</span>
+        <span class="finding-title">Database port exposed on all interfaces</span>
+      </div>
+      <div class="finding-desc">PostgreSQL (5432) and Redis (6379) are bound to 0.0.0.0 instead of 127.0.0.1.</div>
+      
+      <div class="code-block"><span><strong>Evidence:</strong> 0.0.0.0:5432 (postgres), 0.0.0.0:6379 (redis-server)</span></div>
+      
+      
+      <div class="code-block">
+        <span><strong>Fix:</strong> <code>Bind databases to 127.0.0.1 or a private Docker network; restrict external access via firewall.</code></span>
+        <button class="copy-btn" data-fix="Bind databases to 127.0.0.1 or a private Docker network; restrict external access via firewall." onclick="copyText(this)">Copy</button>
+      </div>
+      
+    </article>
+    
+    <article class="finding status-FAIL" data-status="FAIL">
+      <div class="finding-head">
+        <span class="badge badge-FAIL">FAIL</span>
+        <span class="badge badge-sev">CRITICAL</span>
+        <span class="badge badge-sev">DOC-004 &middot; Docker</span>
+        <span class="finding-title">Container mounts Docker socket</span>
+      </div>
+      <div class="finding-desc">Mounting /var/run/docker.sock gives the container full root-equivalent control over the host.</div>
+      
+      <div class="code-block"><span><strong>Evidence:</strong> container &#39;portainer-agent&#39; mounts /var/run/docker.sock</span></div>
+      
+      
+      <div class="code-block">
+        <span><strong>Fix:</strong> <code>Avoid mounting docker.sock or route access through a restricted docker-socket-proxy.</code></span>
+        <button class="copy-btn" data-fix="Avoid mounting docker.sock or route access through a restricted docker-socket-proxy." onclick="copyText(this)">Copy</button>
+      </div>
+      
+    </article>
+    
+    <article class="finding status-FAIL" data-status="FAIL">
+      <div class="finding-head">
+        <span class="badge badge-FAIL">FAIL</span>
+        <span class="badge badge-sev">HIGH</span>
+        <span class="badge badge-sev">DOC-002 &middot; Docker</span>
+        <span class="finding-title">Docker port published on 0.0.0.0 (bypasses UFW)</span>
+      </div>
+      <div class="finding-desc">Docker manipulates iptables directly and bypasses UFW rules when publishing ports on 0.0.0.0.</div>
+      
+      <div class="code-block"><span><strong>Evidence:</strong> container &#39;app-postgres&#39; exposes 0.0.0.0:5432-&gt;5432/tcp; container &#39;n8n&#39; exposes 0.0.0.0:5678-&gt;5678/tcp</span></div>
+      
+      
+      <div class="code-block">
+        <span><strong>Fix:</strong> <code>Publish internal ports on localhost only: -p 127.0.0.1:5678:5678 (and place Caddy/Nginx in front).</code></span>
+        <button class="copy-btn" data-fix="Publish internal ports on localhost only: -p 127.0.0.1:5678:5678 (and place Caddy/Nginx in front)." onclick="copyText(this)">Copy</button>
+      </div>
+      
+    </article>
+    
+    <article class="finding status-WARN" data-status="WARN">
+      <div class="finding-head">
+        <span class="badge badge-WARN">WARN</span>
+        <span class="badge badge-sev">MEDIUM</span>
+        <span class="badge badge-sev">BF-001 &middot; Bruteforce Protection</span>
+        <span class="finding-title">No bruteforce protection active</span>
+      </div>
+      <div class="finding-desc">Neither fail2ban, crowdsec, nor sshguard is running.</div>
+      
+      <div class="code-block"><span><strong>Evidence:</strong> fail2ban: inactive, crowdsec: not installed</span></div>
+      
+      
+      <div class="code-block">
+        <span><strong>Fix:</strong> <code>sudo apt update &amp;&amp; sudo apt install -y fail2ban &amp;&amp; sudo systemctl enable --now fail2ban</code></span>
+        <button class="copy-btn" data-fix="sudo apt update &amp;&amp; sudo apt install -y fail2ban &amp;&amp; sudo systemctl enable --now fail2ban" onclick="copyText(this)">Copy</button>
+      </div>
+      
+    </article>
+    
+    <article class="finding status-WARN" data-status="WARN">
+      <div class="finding-head">
+        <span class="badge badge-WARN">WARN</span>
+        <span class="badge badge-sev">MEDIUM</span>
+        <span class="badge badge-sev">DOC-006 &middot; Docker</span>
+        <span class="finding-title">Potential secrets in container environment variables</span>
+      </div>
+      <div class="finding-desc">Sensitive variable names detected in container env (visible via docker inspect).</div>
+      
+      <div class="code-block"><span><strong>Evidence:</strong> container &#39;api-backend&#39;: [DATABASE_PASSWORD, STRIPE_SECRET_KEY, JWT_SECRET]</span></div>
+      
+      
+      <div class="code-block">
+        <span><strong>Fix:</strong> <code>Use Docker secrets or mounted read-only secret files (0400) instead of plain environment variables.</code></span>
+        <button class="copy-btn" data-fix="Use Docker secrets or mounted read-only secret files (0400) instead of plain environment variables." onclick="copyText(this)">Copy</button>
+      </div>
+      
+    </article>
+    
+    <article class="finding status-WARN" data-status="WARN">
+      <div class="finding-head">
+        <span class="badge badge-WARN">WARN</span>
+        <span class="badge badge-sev">LOW</span>
+        <span class="badge badge-sev">DOC-007 &middot; Docker</span>
+        <span class="finding-title">Containers running without memory limits</span>
+      </div>
+      <div class="finding-desc">Unbounded containers can exhaust host RAM and trigger OOM kills of critical services.</div>
+      
+      <div class="code-block"><span><strong>Evidence:</strong> containers without Memory limit: api-backend, n8n</span></div>
+      
+      
+      <div class="code-block">
+        <span><strong>Fix:</strong> <code>Set memory limits in docker-compose.yml (deploy.resources.limits.memory) or --memory flag.</code></span>
+        <button class="copy-btn" data-fix="Set memory limits in docker-compose.yml (deploy.resources.limits.memory) or --memory flag." onclick="copyText(this)">Copy</button>
+      </div>
+      
+    </article>
+    
+    <article class="finding status-PASS" data-status="PASS">
+      <div class="finding-head">
+        <span class="badge badge-PASS">PASS</span>
+        <span class="badge badge-sev">CRITICAL</span>
+        <span class="badge badge-sev">FW-001 &middot; Firewall</span>
+        <span class="finding-title">Host firewall is active (UFW)</span>
+      </div>
+      <div class="finding-desc">UFW is active with default incoming policy set to deny.</div>
+      
+      <div class="code-block"><span><strong>Evidence:</strong> Status: active | Default: deny (incoming), allow (outgoing)</span></div>
+      
+      
+    </article>
+    
+    <article class="finding status-PASS" data-status="PASS">
+      <div class="finding-head">
+        <span class="badge badge-PASS">PASS</span>
+        <span class="badge badge-sev">HIGH</span>
+        <span class="badge badge-sev">SSH-002 &middot; SSH</span>
+        <span class="finding-title">SSH password authentication disabled</span>
+      </div>
+      <div class="finding-desc">PasswordAuthentication is set to &#39;no&#39;. Only SSH keys are accepted.</div>
+      
+      <div class="code-block"><span><strong>Evidence:</strong> /etc/ssh/sshd_config: PasswordAuthentication no</span></div>
+      
+      
+    </article>
+    
+    <article class="finding status-PASS" data-status="PASS">
+      <div class="finding-head">
+        <span class="badge badge-PASS">PASS</span>
+        <span class="badge badge-sev">MEDIUM</span>
+        <span class="badge badge-sev">UPD-001 &middot; System Updates</span>
+        <span class="finding-title">Automatic security updates enabled</span>
+      </div>
+      <div class="finding-desc">unattended-upgrades is installed and active.</div>
+      
+      <div class="code-block"><span><strong>Evidence:</strong> systemctl is-active unattended-upgrades -&gt; active</span></div>
+      
+      
+    </article>
+    
+    <article class="finding status-PASS" data-status="PASS">
+      <div class="finding-head">
+        <span class="badge badge-PASS">PASS</span>
+        <span class="badge badge-sev">LOW</span>
+        <span class="badge badge-sev">KRN-001 &middot; Kernel Hardening</span>
+        <span class="finding-title">TCP SYN cookies enabled</span>
+      </div>
+      <div class="finding-desc">net.ipv4.tcp_syncookies is set to 1 to mitigate SYN flood attacks.</div>
+      
+      <div class="code-block"><span><strong>Evidence:</strong> net.ipv4.tcp_syncookies = 1</span></div>
+      
+      
+    </article>
+    
+  </main>
+
+  <footer>
+    <span>Generated by vpsguard v0.1.0</span>
+    <span>github.com/vpsguard/vpsguard</span>
+  </footer>
+</div>
+
+<script>
+function filterFindings(mode, btn) {
+  document.querySelectorAll('.filters button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.finding').forEach(el => {
+    const st = el.getAttribute('data-status');
+    const show = mode === 'ALL' || (mode === 'ISSUES' ? (st === 'FAIL' || st === 'WARN') : st === mode);
+    el.style.display = show ? 'block' : 'none';
+  });
+}
+function copyText(btn) {
+  navigator.clipboard.writeText(btn.dataset.fix || '').then(() => {
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy', 1500);
+  });
+}
+</script>
+</body>
+</html>
